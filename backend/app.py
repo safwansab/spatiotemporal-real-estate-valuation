@@ -1,0 +1,348 @@
+"""
+FastAPI backend for the California House Price project.
+
+Put this file in:  mini_proj/backend/app.py
+Run from mini_proj: uvicorn backend.app:app --reload
+Then open:          http://127.0.0.1:8000
+"""
+from pathlib import Path
+import io
+import math
+import sys
+import uuid
+
+import joblib
+import numpy as np
+import pandas as pd
+from PIL import Image
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+# ---------------------------------------------------------------- paths
+ROOT = Path(__file__).resolve().parent.parent          # mini_proj/
+DATA_CSV = ROOT / "california_housing.csv"
+BENCH_CSV = ROOT / "model_benchmark_results.csv"
+FRONTEND = ROOT / "frontend"
+
+MODEL_FILES = {
+    "xgboost": ROOT / "models" / "xgb_model.pkl",
+    "catboost": ROOT / "models" / "catboost_model.pkl",
+    "main": ROOT / "house_price_model.pkl",
+}
+TARGET_NAMES = {"median_house_value", "MedHouseVal", "target", "price", "Price"}
+
+# ---------------------------------------------------------------- load data
+df = pd.read_csv(DATA_CSV)
+TARGET = next((c for c in df.columns if c in TARGET_NAMES), None)
+CAT_COLS = [c for c in df.columns
+            if not pd.api.types.is_numeric_dtype(df[c]) and c != TARGET]
+LAT = next((c for c in df.columns if c.lower() == "latitude"), None)
+LON = next((c for c in df.columns if c.lower() == "longitude"), None)
+
+
+def load_model(path: Path):
+    """Loads a .pkl. Handles plain models and dicts like {'model': m, ...}."""
+    obj = joblib.load(path)
+    if isinstance(obj, dict):
+        for key in ("model", "pipeline", "estimator"):
+            if key in obj:
+                return obj[key]
+    return obj
+
+
+def model_features(model) -> list[str]:
+    """Reads the column names the model was trained on."""
+    for attr in ("feature_names_in_", "feature_names_"):
+        names = getattr(model, attr, None)
+        if names is not None and len(names):
+            return list(names)
+    if hasattr(model, "get_booster"):
+        names = model.get_booster().feature_names
+        if names:
+            return list(names)
+    if hasattr(model, "steps"):           # sklearn Pipeline
+        return model_features(model.steps[0][1]) or model_features(model.steps[-1][1])
+    # fallback: every CSV column except the target
+    return [c for c in df.columns if c != TARGET]
+
+
+MODELS, FEATURES = {}, {}
+for name, path in MODEL_FILES.items():
+    if path.exists():
+        try:
+            MODELS[name] = load_model(path)
+            FEATURES[name] = model_features(MODELS[name])
+            print(f"[ok] loaded {name}: {len(FEATURES[name])} features")
+        except Exception as e:  # noqa: BLE001
+            print(f"[skip] {name}: {e}")
+
+if not MODELS:
+    raise RuntimeError("No models could be loaded – check the models/ folder.")
+DEFAULT_MODEL = "xgboost" if "xgboost" in MODELS else next(iter(MODELS))
+
+
+# ---------------------------------------------------------------- helpers
+def input_schema() -> list[dict]:
+    """The fields the frontend form should show (raw CSV columns)."""
+    needed = set()
+    for feats in FEATURES.values():
+        for f in feats:
+            if f in df.columns:
+                needed.add(f)
+            else:  # one-hot like ocean_proximity_INLAND
+                for c in CAT_COLS:
+                    if f.startswith(c + "_"):
+                        needed.add(c)
+    fields = []
+    for col in df.columns:
+        if col not in needed:
+            continue
+        if col in CAT_COLS:
+            opts = sorted(df[col].dropna().unique().tolist())
+            fields.append({"name": col, "type": "category", "options": opts,
+                           "default": df[col].mode()[0]})
+        else:
+            s = df[col].dropna()
+            fields.append({"name": col, "type": "number",
+                           "default": round(float(s.median()), 4),
+                           "min": round(float(s.min()), 4),
+                           "max": round(float(s.max()), 4)})
+    return fields
+
+
+def _clean(s) -> str:
+    return "".join(ch for ch in str(s).lower() if ch.isalnum())
+
+
+def build_row(model_name: str, inputs: dict) -> pd.DataFrame:
+    """Turns form values into the exact one-row DataFrame the model expects."""
+    feats = FEATURES[model_name]
+    row = {}
+    for f in feats:
+        if f in inputs:
+            val = inputs[f]
+            row[f] = val if f in CAT_COLS else float(val)
+            continue
+        cat = next((c for c in CAT_COLS if f.startswith(c + "_")), None)
+        if cat is not None:                       # one-hot column
+            # match even if names were cleaned, e.g. "<1H OCEAN" -> "1H_OCEAN"
+            row[f] = 1.0 if _clean(f[len(cat) + 1:]) == _clean(inputs.get(cat, "")) else 0.0
+        elif f in df.columns:                     # not supplied → median
+            row[f] = float(df[f].median())
+        else:                                     # engineered feature we can't rebuild
+            row[f] = 0.0
+    return pd.DataFrame([row], columns=feats)
+
+
+def to_dollars(value: float) -> float:
+    """sklearn's version of the dataset is in $100,000 units."""
+    return value * 100_000 if value < 100 else value
+
+
+def predict_value(model_name: str, inputs: dict) -> float:
+    X = build_row(model_name, inputs)
+    raw = float(np.ravel(MODELS[model_name].predict(X))[0])
+    return to_dollars(raw)
+
+
+# ---------------------------------------------------------------- API
+app = FastAPI(title="Spatio-Temporal and Multimodal Real Estate Valuation Engine")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
+                   allow_headers=["*"])
+
+
+class PredictRequest(BaseModel):
+    features: dict
+    model: str | None = None
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "models": list(MODELS), "rows": len(df)}
+
+
+@app.get("/api/schema")
+def schema():
+    return {"fields": input_schema(), "models": list(MODELS),
+            "default_model": DEFAULT_MODEL}
+
+
+@app.post("/api/predict")
+def predict(req: PredictRequest):
+    name = req.model or DEFAULT_MODEL
+    if name not in MODELS:
+        raise HTTPException(400, f"Unknown model '{name}'")
+    try:
+        price = predict_value(name, req.features)
+        all_preds = {m: round(predict_value(m, req.features), 2) for m in MODELS}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"Prediction failed: {e}")
+    return {"model": name, "price": round(price, 2), "all_models": all_preds}
+
+
+@app.post("/api/explain")
+def explain(req: PredictRequest):
+    """SHAP values: how much each feature pushed the price up or down."""
+    name = req.model or DEFAULT_MODEL
+    try:
+        X = build_row(name, req.features)
+        model = MODELS[name]
+        if hasattr(model, "get_cat_feature_indices"):     # CatBoost: built-in SHAP
+            from catboost import Pool
+            pool = Pool(X, cat_features=model.get_cat_feature_indices())
+            out = model.get_feature_importance(pool, type="ShapValues")[0]
+            values, base = out[:-1], float(out[-1])
+        else:                                              # XGBoost / sklearn trees
+            import shap
+            sv = shap.TreeExplainer(model)(X)
+            values, base = np.ravel(sv.values), float(np.ravel(sv.base_values)[0])
+        scale = 100_000 if abs(base) < 100 else 1   # same unit fix as to_dollars
+        contribs = []
+        for f, v in zip(X.columns, values):
+            val = X.iloc[0][f]
+            val = val if isinstance(val, str) else round(float(val), 4)
+            contribs.append({"feature": f, "value": val,
+                             "impact": round(float(v) * scale, 2)})
+        contribs.sort(key=lambda d: abs(d["impact"]), reverse=True)
+        return {"model": name, "base_value": round(base * scale, 2),
+                "contributions": contribs[:10]}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"SHAP explanation failed: {e}")
+
+
+@app.get("/api/comps")
+def comps(lat: float, lon: float, k: int = 5):
+    """Nearest comparable houses in the dataset (haversine distance)."""
+    if not (LAT and LON):
+        raise HTTPException(400, "Dataset has no latitude/longitude columns")
+    lat1, lon1 = math.radians(lat), math.radians(lon)
+    lat2, lon2 = np.radians(df[LAT]), np.radians(df[LON])
+    a = (np.sin((lat2 - lat1) / 2) ** 2
+         + math.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2)
+    dist_km = 6371 * 2 * np.arcsin(np.sqrt(a))
+    near = df.assign(distance_km=dist_km).nsmallest(k, "distance_km")
+    if TARGET:
+        near = near.assign(price=near[TARGET].map(to_dollars))
+    near = near.replace({np.nan: None})
+    return {"comps": near.round(4).to_dict(orient="records")}
+
+
+@app.get("/api/roi")
+def roi(price: float, years: int = 10, growth: float = 5.0, rent_yield: float = 4.0):
+    """Simple appreciation + rental-income projection."""
+    rows, value, cum_rent = [], price, 0.0
+    for y in range(1, years + 1):
+        cum_rent += value * rent_yield / 100
+        value *= 1 + growth / 100
+        rows.append({"year": y, "value": round(value, 2),
+                     "cumulative_rent": round(cum_rent, 2),
+                     "roi_pct": round((value - price + cum_rent) / price * 100, 2)})
+    return {"projection": rows}
+
+
+@app.get("/api/benchmark")
+def benchmark():
+    if not BENCH_CSV.exists():
+        return {"rows": []}
+    b = pd.read_csv(BENCH_CSV).replace({np.nan: None})
+    return {"rows": b.to_dict(orient="records")}
+
+
+@app.get("/api/image/{name}")
+def image(name: str):
+    allowed = {"model_comparison.png", "shap_waterfall.png"}
+    if name not in allowed or not (ROOT / name).exists():
+        raise HTTPException(404, "Image not found")
+    return FileResponse(ROOT / name)
+
+
+# ---------------------------------------------------------------- property images
+UPLOADS = ROOT / "uploads"
+UPLOADS.mkdir(exist_ok=True)
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_BYTES = 10 * 1024 * 1024          # 10 MB per photo
+
+# Optional: use your own multimodal_vision.py if it has one of these functions
+sys.path.insert(0, str(ROOT))
+try:
+    import multimodal_vision as _vision
+    VISION_FN = next(
+        (
+            getattr(_vision, n)
+            for n in ("evaluate_property_image", "analyze_image", "predict_image", "analyze", "predict")
+            if callable(getattr(_vision, n, None))
+        ),
+        None,
+    )
+except Exception as e:  # noqa: BLE001
+    print(f"[info] multimodal_vision not used: {e}")
+    VISION_FN = None
+
+
+def analyze_image(path: Path) -> dict:
+    """Basic photo info + your vision model's output (if available)."""
+    info = {}
+    try:
+        with Image.open(path) as im:
+            info.update(width=im.width, height=im.height)
+            small = im.convert("L").resize((64, 64))
+            info["brightness"] = round(float(np.asarray(small).mean()) / 255 * 100, 1)
+    except Exception:  # noqa: BLE001
+        pass
+    if VISION_FN:
+        try:
+            result = VISION_FN(str(path))
+            info["vision"] = result if isinstance(result, (dict, list, str, int, float)) else str(result)
+        except Exception as e:  # noqa: BLE001
+            info["vision_error"] = str(e)
+    return info
+
+
+def image_record(path: Path) -> dict:
+    return {"name": path.name, "url": f"/uploads/{path.name}",
+            "size_kb": round(path.stat().st_size / 1024, 1)}
+
+
+@app.post("/api/images")
+async def upload_images(files: list[UploadFile] = File(...)):
+    saved = []
+    for f in files:
+        ext = Path(f.filename or "").suffix.lower()
+        if ext not in ALLOWED_EXT:
+            raise HTTPException(400, f"{f.filename}: only JPG, PNG or WEBP allowed")
+        data = await f.read()
+        if len(data) > MAX_BYTES:
+            raise HTTPException(400, f"{f.filename}: larger than 10 MB")
+        try:                                   # make sure it really is an image
+            Image.open(io.BytesIO(data)).verify()
+        except Exception:  # noqa: BLE001
+            raise HTTPException(400, f"{f.filename}: not a valid image")
+        path = UPLOADS / f"{uuid.uuid4().hex}{ext}"
+        path.write_bytes(data)
+        saved.append({**image_record(path), "original_name": f.filename,
+                      "analysis": analyze_image(path)})
+    return {"images": saved}
+
+
+@app.get("/api/images")
+def list_images():
+    files = sorted(UPLOADS.glob("*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return {"images": [image_record(p) for p in files if p.suffix.lower() in ALLOWED_EXT]}
+
+
+@app.delete("/api/images/{name}")
+def delete_image(name: str):
+    path = UPLOADS / Path(name).name          # Path(...).name blocks "../" tricks
+    if not path.exists():
+        raise HTTPException(404, "Image not found")
+    path.unlink()
+    return {"deleted": name}
+
+
+app.mount("/uploads", StaticFiles(directory=UPLOADS), name="uploads")
+
+# ---------------------------------------------------------------- frontend
+app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

@@ -1,0 +1,4 @@
+Model,R2_Score,MAE,RMSE,Batch_Inference_ms
+Random Forest,0.8046,0.3277,0.506,90.23
+XGBoost,0.8495,0.291,0.4441,12.61
+CatBoost,0.8345,0.3102,0.4657,10.13

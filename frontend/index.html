@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatio-Temporal and Multimodal Real Estate Valuation Engine</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23134e4a'/%3E%3Cpath d='M32 12L12 28h6v20h10V36h8v12h10V28h6L32 12z' fill='%232dd4bf'/%3E%3Ccircle cx='46' cy='46' r='10' fill='%230f172a' stroke='%232dd4bf' stroke-width='3'/%3E%3Ccircle cx='46' cy='46' r='3.5' fill='%232dd4bf'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d2433; --muted: #6b7280;
+    --line: #e5e3dc; --accent: #0f766e; --accent-soft: #ccfbf1;
+    --up: #0f766e; --down: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --card:#1b1f29; --ink:#e8eaef; --muted:#9aa3b2;
+            --line:#2b3140; --accent:#2dd4bf; --accent-soft:#134e4a;
+            --up:#2dd4bf; --down:#f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: center; }  header h1 { margin:0; font-size: 26px; letter-spacing:-.01em; }
+  header p { margin:4px 0 0; color: var(--muted); }
+  main { max-width:1180px; margin:auto; padding:16px 20px 48px;
+         display:grid; grid-template-columns: 360px 1fr; gap:20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .card h2 { margin:0 0 14px; font-size:16px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px;
+                  background:var(--bg); color:var(--ink); font:inherit; }
+  button { margin-top:18px; width:100%; padding:12px; border:0; border-radius:10px;
+           background:var(--accent); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .right { display:grid; gap:20px; align-content:start; }
+  .price { font-size:40px; font-weight:700; letter-spacing:-.02em; }
+  .muted { color:var(--muted); font-size:13px; }
+  .pills { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .pill { background:var(--accent-soft); padding:5px 10px; border-radius:999px; font-size:13px; }
+  .bar-row { display:grid; grid-template-columns: 150px 1fr 90px; gap:10px; align-items:center;
+             font-size:13px; margin:6px 0; }
+  .bar-track { position:relative; height:14px; }
+  .bar-track::before { content:""; position:absolute; left:50%; top:-3px; bottom:-3px;
+                       border-left:1px solid var(--line); }
+  .bar { position:absolute; height:100%; border-radius:3px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; }
+  .table-wrap { overflow-x:auto; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .err { color:var(--down); }
+  img { max-width:100%; border-radius:8px; }
+  .hidden { display:none; }
+  /* ---- property photos ---- */
+  .left { display:grid; gap:20px; align-content:start; }
+  .drop { border:2px dashed var(--line); border-radius:12px; padding:22px 14px; text-align:center;
+          color:var(--muted); font-size:13px; cursor:pointer; transition:.15s; }
+  .drop:hover, .drop.over { border-color:var(--accent); background:var(--accent-soft); color:var(--ink); }
+  .drop strong { color:var(--accent); }
+  .gallery { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:12px; }
+  .thumb { position:relative; aspect-ratio:1; border-radius:8px; overflow:hidden;
+           background:var(--bg); border:1px solid var(--line); }
+  .thumb img { width:100%; height:100%; object-fit:cover; border-radius:0; cursor:zoom-in; display:block; }
+  .thumb .x { position:absolute; top:4px; right:4px; width:22px; height:22px; margin:0; padding:0;
+              border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:13px; line-height:22px; }
+  .thumb .tag { position:absolute; left:0; right:0; bottom:0; padding:2px 6px; font-size:11px;
+                background:rgba(0,0,0,.55); color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex;
+              align-items:center; justify-content:center; z-index:10; cursor:zoom-out; padding:20px; }
+  .lightbox img { max-width:100%; max-height:100%; }
+ #map { height: 320px; width: 100%; border-radius: 10px; margin-bottom: 14px; border: 1px solid var(--line); z-index: 1; }
+    #map img, .leaflet-container img { max-width: none !important; max-height: none !important; border-radius: 0 !important; }
+/* ---- decorative ambient background & architectural grid ---- */
+  body {
+    position: relative;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 12% 18%, rgba(45, 212, 191, 0.16), transparent 36%),
+      radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.14), transparent 38%),
+      radial-gradient(circle at 75% 85%, rgba(15, 118, 110, 0.18), transparent 42%),
+      linear-gradient(rgba(14, 18, 26, 0.84), rgba(14, 18, 26, 0.90)),
+      url("/bg.jpg") center / cover no-repeat fixed !important;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at center, black 45%, transparent 90%);
+  }
+
+  header, main {
+    position: relative;
+    z-index: 1;
+  }
+
+  .card {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+
+  .card:hover {
+    border-color: rgba(45, 212, 191, 0.45);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Spatio-Temporal and Multimodal Real Estate Valuation Engine</h1>
+  <p>XGBoost &amp; CatBoost models · SHAP explanations · nearby comparables · ROI projection</p>
+</header>
+
+<main>
+  <!-- ---------- left: input form + photos ---------- -->
+  <div class="left">
+  <section class="card">
+    <h2>House details</h2>
+    <label for="model">Model</label>
+    <select id="model"></select>
+    <form id="form"></form>
+      <div style="margin: 12px 0; padding: 10px 12px; border-radius: 8px; background: rgba(45, 212, 191, 0.06); border: 1px solid rgba(45, 212, 191, 0.2); border-left: 3px solid #2dd4bf; font-size: 11.5px; line-height: 1.5; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif;">
+        <div style="font-weight: 600; color: #2dd4bf; margin-bottom: 5px; display: flex; align-items: center; gap: 5px;">
+          <span style="font-size: 12px;">ℹ️</span> California Coordinate Guide
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 3px; font-family: monospace; opacity: 0.9;">
+          <div><strong style="color: #94a3b8; font-family: system-ui;">1. San Jose:</strong> 37.3382, -121.8863</div>
+          <div><strong style="color: #94a3b8; font-family: system-ui;">2. Los Angeles:</strong> 33.9641, -118.3763</div>
+          <div><strong style="color: #94a3b8; font-family: system-ui;">3. San Francisco:</strong> 37.7749, -122.4194</div>
+          <div><strong style="color: #94a3b8; font-family: system-ui;">4. Sacramento:</strong> 38.5816, -121.4944</div>
+          <div><strong style="color: #94a3b8; font-family: system-ui;">5. San Diego:</strong> 32.7157, -117.1611</div>
+        </div>
+      </div>
+    <button id="go">Predict price</button>
+    <p id="status" class="muted"></p>
+  </section>
+
+  <section class="card">
+    <h2>Property photos</h2>
+    <div class="drop" id="drop">
+      <strong>Click to choose</strong> or drag photos here<br>
+      JPG, PNG or WEBP · up to 10 MB each
+    </div>
+    <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <p id="img-status" class="muted"></p>
+    <div class="gallery" id="gallery"></div>
+    <div id="img-analysis" class="muted" style="margin-top:10px"></div>
+  </section>
+  </div>
+
+  <!-- ---------- right: results ---------- -->
+  <section class="right">
+    <div class="card" id="result-card">
+      <h2>Estimated value</h2>
+      <div class="price" id="price">—</div>
+      <div class="muted" id="price-note">Fill in the form and press Predict.</div>
+      <div class="pills" id="all-models"></div>
+    </div>
+
+    <div class="card hidden" id="shap-card">
+      <h2>Why this price? (SHAP)</h2>
+      <div class="muted" id="shap-base"></div>
+      <div id="shap"></div>
+    </div>
+
+   <div class="card hidden" id="comps-card">
+      <h2>Nearby comparable houses &amp; spatial map</h2>
+      <div id="map"></div>
+      <div class="table-wrap"><table id="comps"></table></div>
+    </div>
+
+    <div class="card hidden" id="roi-card">
+      <h2>Investment projection</h2>
+      <div class="grid2">
+        <div><label>Years</label><input id="roi-years" type="number" value="10"></div>
+        <div><label>Growth % / yr</label><input id="roi-growth" type="number" value="5" step="0.5"></div>
+        <div><label>Rent yield %</label><input id="roi-rent" type="number" value="4" step="0.5"></div>
+      </div>
+      <div class="table-wrap" style="margin-top:12px"><table id="roi"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>Model benchmark</h2>
+      <div class="table-wrap"><table id="bench"></table></div>
+      <img id="bench-img" alt="Model comparison chart" style="margin-top:12px">
+    </div>
+  </section>
+</main>
+
+<script>
+const API = "";   // same server. If frontend is hosted separately, put "http://127.0.0.1:8000"
+const $ = id => document.getElementById(id);
+const money = v => "$" + Math.round(v).toLocaleString("en-US");
+let lastPrice = null;
+
+async function api(path, opts) {
+  const r = await fetch(API + path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail || r.statusText);
+  return data;
+}
+
+function readForm() {
+  const out = {};
+  document.querySelectorAll("#form [name]").forEach(el => {
+    out[el.name] = el.tagName === "SELECT" ? el.value : parseFloat(el.value);
+  });
+  return out;
+}
+async function loadSchema() {
+  const s = await api("/api/schema");
+  $("model").innerHTML = s.models.map(m =>
+    `<option ${m === s.default_model ? "selected" : ""}>${m}</option>`).join("");
+  $("form").innerHTML = s.fields.map(f => {
+    const label = f.name.replace(/_/g, " ");
+    if (f.type === "category")
+      return `<label>${label}</label><select name="${f.name}">${
+        f.options.map(o => `<option ${o === f.default ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+    const isCoord = /^(latitude|longitude)$/i.test(f.name);
+    const val = isCoord ? f.default : Math.round(f.default);
+    const min = /^latitude$/i.test(f.name) ? "33.65" : /^longitude$/i.test(f.name) ? "-122.45" : Math.round(f.min);
+    const max = /^latitude$/i.test(f.name) ? "38.65" : /^longitude$/i.test(f.name) ? "-117.15" : Math.round(f.max);
+    const step = isCoord ? "any" : "1";
+    return `<label>${label} <span style="opacity:.7">(${min} – ${max})</span></label>
+            <input name="${f.name}" type="number" step="${step}" value="${val}">`;
+  }).join("");
+}
+
+async function predict() {
+  const btn = $("go"); btn.disabled = true; $("status").textContent = "Predicting…";
+  const body = JSON.stringify({ features: readForm(), model: $("model").value });
+  const post = { method: "POST", headers: { "Content-Type": "application/json" }, body };
+  try {
+    const p = await api("/api/predict", post);
+  lastPrice = p.price;
+    basePredictedPrice = p.price;
+    const tier = p.price < 150000 ? "LOW" : p.price <= 350000 ? "MEDIUM" : "HIGH";
+    $("price").textContent = money(p.price);
+    $("price-note").innerHTML = `Predicted by ${p.model} · Price Category: <b>${tier}</b>`;
+    applyVisionAdjustment();
+    $("all-models").innerHTML = Object.entries(p.all_models)
+      .map(([m, v]) => `<span class="pill">${m}: ${money(v)}</span>`).join("");
+    $("status").textContent = "";
+    await Promise.allSettled([explain(post), comps(), roi()]);
+  } catch (e) {
+    $("status").innerHTML = `<span class="err">${e.message}</span>`;
+  } finally { btn.disabled = false; }
+}
+
+async function explain(post) {
+  try {
+    const s = await api("/api/explain", post);
+    const max = Math.max(...s.contributions.map(c => Math.abs(c.impact)), 1);
+    $("shap-base").textContent = `Starts from the average price ${money(s.base_value)}, then each feature pushes it up or down:`;
+    $("shap").innerHTML = s.contributions.map(c => {
+      const w = Math.abs(c.impact) / max * 50, up = c.impact >= 0;
+      const style = up ? `left:50%;width:${w}%;background:var(--up)`
+                       : `right:50%;width:${w}%;background:var(--down)`;
+      return `<div class="bar-row"><span>${c.feature} = ${c.value}</span>
+        <div class="bar-track"><div class="bar" style="${style}"></div></div>
+        <span style="color:${up ? "var(--up)" : "var(--down)"}">${up ? "+" : "−"}${money(Math.abs(c.impact))}</span></div>`;
+    }).join("");
+    $("shap-card").classList.remove("hidden");
+  } catch { $("shap-card").classList.add("hidden"); }
+}
+
+let map = null, mapLayer = null;
+function updateMap(lat, lon, compsList) {
+  if (!map) {
+    map = L.map("map").setView([lat, lon], 17);
+    // 1. High-resolution satellite aerial photos (shows actual houses & roofs)
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles &copy; Esri",
+      maxZoom: 19
+    }).addTo(map);
+    // 2. Street & neighborhood labels overlay
+    L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19
+    }).addTo(map);
+    mapLayer = L.layerGroup().addTo(map);
+  }
+  mapLayer.clearLayers();
+
+  const bounds = [[lat, lon]];
+  L.circleMarker([lat, lon], {
+    radius: 9, color: "#b91c1c", fillColor: "#ef4444", fillOpacity: 0.9, weight: 2
+  }).addTo(mapLayer).bindPopup(`<b>Target Property</b><br>Est: ${lastPrice ? money(lastPrice) : "—"}`).openPopup();
+
+  compsList.forEach((r, idx) => {
+    const cLat = r.Latitude ?? r.latitude;
+    const cLon = r.Longitude ?? r.longitude;
+    if (cLat != null && cLon != null) {
+      bounds.push([cLat, cLon]);
+      L.circleMarker([cLat, cLon], {
+        radius: 7, color: "#0f766e", fillColor: "#14b8a6", fillOpacity: 0.85, weight: 2
+      }).addTo(mapLayer).bindPopup(
+        `<b>Comp #${idx + 1}</b><br>Price: ${money(r.price)}<br>Distance: ${r.distance_km} km`
+      );
+    }
+  });
+
+  setTimeout(() => {
+    map.invalidateSize();
+    map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+  }, 100);
+}
+
+async function comps() {
+  const f = readForm();
+  const lat = f.latitude ?? f.Latitude, lon = f.longitude ?? f.Longitude;
+  if (lat == null || lon == null) return;
+  try {
+    const c = await api(`/api/comps?lat=${lat}&lon=${lon}&k=5`);
+    if (!c.comps.length) return;
+    const cols = ["distance_km", "price", ...Object.keys(c.comps[0])
+      .filter(k => !["distance_km", "price", "median_house_value", "MedHouseVal"].includes(k))].slice(0, 7);
+    $("comps").innerHTML = `<tr>${cols.map(k => `<th>${k.replace(/_/g, " ")}</th>`).join("")}</tr>` +
+      c.comps.map(r => `<tr>${cols.map(k =>
+        `<td>${k === "price" ? money(r[k]) : r[k]}</td>`).join("")}</tr>`).join("");
+
+    // Unhide card FIRST so #map has real width and height
+    $("comps-card").classList.remove("hidden");
+    requestAnimationFrame(() => updateMap(lat, lon, c.comps));
+  } catch {}
+}
+
+async function roi() {
+  if (!lastPrice) return;
+  const q = `price=${lastPrice}&years=${$("roi-years").value}&growth=${$("roi-growth").value}&rent_yield=${$("roi-rent").value}`;
+  const r = await api("/api/roi?" + q);
+  $("roi").innerHTML = "<tr><th>Year</th><th>Value</th><th>Total rent</th><th>ROI</th></tr>" +
+    r.projection.map(p => `<tr><td>${p.year}</td><td>${money(p.value)}</td>
+      <td>${money(p.cumulative_rent)}</td><td>${p.roi_pct}%</td></tr>`).join("");
+  $("roi-card").classList.remove("hidden");
+}
+
+async function loadBenchmark() {
+  try {
+    const b = await api("/api/benchmark");
+    if (b.rows.length) {
+      const cols = Object.keys(b.rows[0]);
+      $("bench").innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>` +
+        b.rows.map(r => `<tr>${cols.map(c => `<td>${typeof r[c] === "number" ? +r[c].toFixed(4) : r[c]}</td>`).join("")}</tr>`).join("");
+    }
+  } catch {}
+  $("bench-img").src = API + "/api/image/model_comparison.png";
+  $("bench-img").onerror = () => $("bench-img").remove();
+}
+
+/* ---------------- property photos ---------------- */
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderGallery(images) {
+  $("gallery").innerHTML = images.map(im => `
+    <div class="thumb" data-name="${esc(im.name)}">
+      <img src="${API + im.url}" alt="Property photo" loading="lazy">
+      <button class="x" title="Remove">✕</button>
+      <span class="tag">${im.size_kb} KB</span>
+    </div>`).join("");
+}
+
+async function loadImages() {
+  try { renderGallery((await api("/api/images")).images); } catch {}
+}
+let basePredictedPrice = null;
+let visionMultiplier = 1.0;
+
+function applyVisionAdjustment() {
+  if (!basePredictedPrice) return;
+  const adjusted = basePredictedPrice * visionMultiplier;
+  const tier = adjusted < 150000 ? "LOW" : adjusted <= 350000 ? "MEDIUM" : "HIGH";
+  $("price").textContent = money(adjusted);
+  if (visionMultiplier !== 1.0) {
+    $("price-note").innerHTML = `Base: ${money(basePredictedPrice)} × <b>${visionMultiplier}x</b> vision multiplier · Category: <b>${tier}</b>`;
+  }
+}
+
+async function uploadImages(fileList) {
+  const files = [...fileList].filter(f => /image\/(jpeg|png|webp)/.test(f.type));
+  if (!files.length) { $("img-status").innerHTML = `<span class="err">Please choose JPG, PNG or WEBP images.</span>`; return; }
+  const fd = new FormData();
+  files.forEach(f => fd.append("files", f));
+  $("img-status").textContent = `Uploading ${files.length} photo(s)…`;
+  try {
+    const r = await api("/api/images", { method: "POST", body: fd });
+    $("img-status").textContent = `Uploaded ${r.images.length} photo(s).`;
+    let totalMult = 0, countMult = 0;
+    $("img-analysis").innerHTML = r.images.map((im, idx) => {
+      const a = im.analysis || {};
+      const v = a.vision || {};
+      if (v.condition_tier) {
+        if (typeof v.multiplier === "number") { totalMult += v.multiplier; countMult++; }
+        const bullets = Array.isArray(v.details)
+          ? `<ul style="margin:6px 0 0 18px;padding:0;">${v.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>`
+          : "";
+        return `<div style="padding:10px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--line);">
+          <div><b>Property Photo #${idx + 1} — ${esc(v.condition_tier)}</b></div>
+          <div style="margin-top:3px;">Condition Score: <b>${v.score}/100</b> · Price Impact: <b>${v.multiplier}×</b></div>
+          ${v.summary ? `<div style="margin-top:6px;color:var(--ink);">${esc(v.summary)}</div>` : ""}
+          ${bullets}
+        </div>`;
+      } else if (a.vision_error) {
+        return `<span class="err">Vision model error: ${esc(a.vision_error)}</span>`;
+      }
+      return `<div>Property Photo #${idx + 1} analyzed.</div>`;
+    }).join("<br>");
+
+
+    if (countMult > 0) {
+      visionMultiplier = +(totalMult / countMult).toFixed(3);
+      applyVisionAdjustment();
+    }
+
+    loadImages();
+  } catch (e) {
+    $("img-status").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  }
+  $("file-input").value = "";
+}
+
+const drop = $("drop");
+drop.addEventListener("click", () => $("file-input").click());
+$("file-input").addEventListener("change", e => uploadImages(e.target.files));
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => uploadImages(e.dataTransfer.files));
+
+$("gallery").addEventListener("click", async e => {
+  const thumb = e.target.closest(".thumb");
+  if (!thumb) return;
+  if (e.target.classList.contains("x")) {            // delete
+    await api("/api/images/" + encodeURIComponent(thumb.dataset.name), { method: "DELETE" }).catch(() => {});
+    loadImages();
+  } else if (e.target.tagName === "IMG") {           // enlarge
+    const box = document.createElement("div");
+    box.className = "lightbox";
+    box.innerHTML = `<img src="${e.target.src}" alt="Property photo">`;
+    box.onclick = () => box.remove();
+    document.body.appendChild(box);
+  }
+});
+loadImages();
+
+$("go").addEventListener("click", predict);
+["roi-years", "roi-growth", "roi-rent"].forEach(id => $(id).addEventListener("change", roi));
+loadSchema().catch(e => $("status").innerHTML =
+  `<span class="err">Can't reach the backend: ${e.message}. Is uvicorn running?</span>`);
+loadBenchmark();
+</script>
+</body>
+</html>
