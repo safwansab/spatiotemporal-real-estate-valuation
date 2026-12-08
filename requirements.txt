@@ -1,12 +1,12 @@
+fastapi
+uvicorn[standard]
+python-multipart
 numpy
 pandas
 scikit-learn
 xgboost
 catboost
 shap
-streamlit
-folium
-streamlit-folium
 scipy
 pillow
 matplotlib
