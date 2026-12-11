@@ -214,10 +214,16 @@ function readForm() {
   });
   return out;
 }
+const MODEL_LABELS = {
+  random_forest: "Random Forest",
+  xgboost: "XGBoost",
+  catboost: "CatBoost",
+};
+
 async function loadSchema() {
   const s = await api("/api/schema");
   $("model").innerHTML = s.models.map(m =>
-    `<option ${m === s.default_model ? "selected" : ""}>${m}</option>`).join("");
+    `<option value="${m}" ${m === s.default_model ? "selected" : ""}>${MODEL_LABELS[m] || m}</option>`).join("");
   $("form").innerHTML = s.fields.map(f => {
     const label = f.name.replace(/_/g, " ");
     if (f.type === "category")
