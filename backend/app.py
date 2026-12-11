@@ -164,12 +164,12 @@ def schema():
 
 @app.post("/api/predict")
 def predict(req: PredictRequest):
-    name = req.model or DEFAULT_MODEL
-    if name not in MODELS:
+    name = (req.model or DEFAULT_MODEL).lower().strip()
+    if name not in MODEL_FILES:
         raise HTTPException(400, f"Unknown model '{name}'")
     try:
         price = predict_value(name, req.features)
-        all_preds = {m: round(predict_value(m, req.features), 2) for m in MODELS}
+        all_preds = {m: round(predict_value(m, req.features), 2) for m in MODEL_FILES}
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, f"Prediction failed: {e}")
     return {"model": name, "price": round(price, 2), "all_models": all_preds}
@@ -178,16 +178,17 @@ def predict(req: PredictRequest):
 @app.post("/api/explain")
 def explain(req: PredictRequest):
     """SHAP values: how much each feature pushed the price up or down."""
-    name = req.model or DEFAULT_MODEL
+    name = (req.model or DEFAULT_MODEL).lower().strip()
+    shap_name = "xgboost" if name == "random_forest" else name
     try:
-        X = build_row(name, req.features)
-        model = MODELS[name]
-        if hasattr(model, "get_cat_feature_indices"):     # CatBoost: built-in SHAP
+        X = build_row(shap_name, req.features)
+        model = get_model(shap_name)
+        if hasattr(model, "get_cat_feature_indices"):  # CatBoost: built-in SHAP 
             from catboost import Pool
             pool = Pool(X, cat_features=model.get_cat_feature_indices())
             out = model.get_feature_importance(pool, type="ShapValues")[0]
-            values, base = out[:-1], float(out[-1])
-        else:                                              # XGBoost / sklearn trees
+            values, base = out[:-1], float(out[-1])     
+    else:                                              # XGBoost / sklearn trees
             import shap
             sv = shap.TreeExplainer(model)(X)
             values, base = np.ravel(sv.values), float(np.ravel(sv.base_values)[0])
