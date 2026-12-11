@@ -30,9 +30,9 @@ BENCH_CSV = ROOT / "model_benchmark_results.csv"
 FRONTEND = ROOT / "frontend"
 
 MODEL_FILES = {
+    "main": ROOT / "house_price_model.pkl",
     "xgboost": ROOT / "models" / "xgb_model.pkl",
     "catboost": ROOT / "models" / "catboost_model.pkl",
-    "main": ROOT / "house_price_model.pkl",
 }
 TARGET_NAMES = {"median_house_value", "MedHouseVal", "target", "price", "Price"}
 
@@ -53,7 +53,14 @@ def load_model(path: Path):
             if key in obj:
                 return obj[key]
     return obj
-
+MODELS = {}
+def get_model(name: str):
+    key = name.lower().strip()
+    if key not in MODEL_FILES:
+        raise HTTPException(status_code=400, detail=f"Unknown model '{name}'")
+    if key not in MODELS:
+        MODELS[key] = load_model(MODEL_FILES[key])
+    return MODELS[key]
 
 def model_features(model) -> list[str]:
     """Reads the column names the model was trained on."""
@@ -146,9 +153,8 @@ def to_dollars(value: float) -> float:
 
 def predict_value(model_name: str, inputs: dict) -> float:
     X = build_row(model_name, inputs)
-    raw = float(np.ravel(MODELS[model_name].predict(X))[0])
+    raw = float(np.ravel(get_model(model_name).predict(X))[0])
     return to_dollars(raw)
-
 
 # ---------------------------------------------------------------- API
 app = FastAPI(title="Spatio-Temporal and Multimodal Real Estate Valuation Engine")
@@ -163,14 +169,12 @@ class PredictRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "models": list(MODELS), "rows": len(df)}
-
+    return {"status": "ok", "models": list(MODEL_FILES), "rows": len(df)}
 
 @app.get("/api/schema")
 def schema():
-    return {"fields": input_schema(), "models": list(MODELS),
+    return {"fields": input_schema(), "models": list(MODEL_FILES),
             "default_model": DEFAULT_MODEL}
-
 
 @app.post("/api/predict")
 def predict(req: PredictRequest):
