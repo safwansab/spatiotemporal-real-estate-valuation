@@ -29,7 +29,7 @@ DATA_CSV = ROOT / "california_housing.csv"
 BENCH_CSV = ROOT / "model_benchmark_results.csv"
 FRONTEND = ROOT / "frontend"
 
-MMODEL_FILES = {
+MODEL_FILES = {
     "random_forest": ROOT / "house_price_model.pkl",
     "xgboost": ROOT / "models" / "xgb_model.pkl",
     "catboost": ROOT / "models" / "catboost_model.pkl",
@@ -53,7 +53,11 @@ def load_model(path: Path):
             if key in obj:
                 return obj[key]
     return obj
+
+
 MODELS = {}
+
+
 def get_model(name: str):
     key = name.lower().strip()
     if key not in MODEL_FILES:
@@ -61,6 +65,7 @@ def get_model(name: str):
     if key not in MODELS:
         MODELS[key] = load_model(MODEL_FILES[key])
     return MODELS[key]
+
 
 def model_features(model) -> list[str]:
     """Reads the column names the model was trained on."""
@@ -77,13 +82,16 @@ def model_features(model) -> list[str]:
     # fallback: every CSV column except the target
     return [c for c in df.columns if c != TARGET]
 
+
 FEATURES = {}
+
 
 def get_features(name: str) -> list[str]:
     key = name.lower().strip()
     if key not in FEATURES:
         FEATURES[key] = model_features(get_model(key))
     return FEATURES[key]
+
 
 DEFAULT_MODEL = "random_forest" if "random_forest" in MODEL_FILES else next(iter(MODEL_FILES))
 
@@ -114,7 +122,7 @@ def _clean(s) -> str:
 
 def build_row(model_name: str, inputs: dict) -> pd.DataFrame:
     """Turns form values into the exact one-row DataFrame the model expects."""
-    feats = FEATURES[model_name]
+    feats = get_features(model_name)
     row = {}
     for f in feats:
         if f in inputs:
@@ -123,9 +131,8 @@ def build_row(model_name: str, inputs: dict) -> pd.DataFrame:
             continue
         cat = next((c for c in CAT_COLS if f.startswith(c + "_")), None)
         if cat is not None:                       # one-hot column
-            # match even if names were cleaned, e.g. "<1H OCEAN" -> "1H_OCEAN"
             row[f] = 1.0 if _clean(f[len(cat) + 1:]) == _clean(inputs.get(cat, "")) else 0.0
-        elif f in df.columns:                     # not supplied → median
+        elif f in df.columns:                     # not supplied -> median
             row[f] = float(df[f].median())
         else:                                     # engineered feature we can't rebuild
             row[f] = 0.0
@@ -142,6 +149,7 @@ def predict_value(model_name: str, inputs: dict) -> float:
     raw = float(np.ravel(get_model(model_name).predict(X))[0])
     return to_dollars(raw)
 
+
 # ---------------------------------------------------------------- API
 app = FastAPI(title="Spatio-Temporal and Multimodal Real Estate Valuation Engine")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
@@ -157,10 +165,12 @@ class PredictRequest(BaseModel):
 def health():
     return {"status": "ok", "models": list(MODEL_FILES), "rows": len(df)}
 
+
 @app.get("/api/schema")
 def schema():
     return {"fields": input_schema(), "models": list(MODEL_FILES),
             "default_model": DEFAULT_MODEL}
+
 
 @app.post("/api/predict")
 def predict(req: PredictRequest):
@@ -183,12 +193,12 @@ def explain(req: PredictRequest):
     try:
         X = build_row(shap_name, req.features)
         model = get_model(shap_name)
-        if hasattr(model, "get_cat_feature_indices"):  # CatBoost: built-in SHAP 
+        if hasattr(model, "get_cat_feature_indices"):  # CatBoost: built-in SHAP
             from catboost import Pool
             pool = Pool(X, cat_features=model.get_cat_feature_indices())
             out = model.get_feature_importance(pool, type="ShapValues")[0]
-            values, base = out[:-1], float(out[-1])     
-    else:                                              # XGBoost / sklearn trees
+            values, base = out[:-1], float(out[-1])
+        else:                                          # XGBoost / sklearn trees
             import shap
             sv = shap.TreeExplainer(model)(X)
             values, base = np.ravel(sv.values), float(np.ravel(sv.base_values)[0])
