@@ -29,8 +29,8 @@ DATA_CSV = ROOT / "california_housing.csv"
 BENCH_CSV = ROOT / "model_benchmark_results.csv"
 FRONTEND = ROOT / "frontend"
 
-MODEL_FILES = {
-    "main": ROOT / "house_price_model.pkl",
+MMODEL_FILES = {
+    "random_forest": ROOT / "house_price_model.pkl",
     "xgboost": ROOT / "models" / "xgb_model.pkl",
     "catboost": ROOT / "models" / "catboost_model.pkl",
 }
@@ -77,34 +77,20 @@ def model_features(model) -> list[str]:
     # fallback: every CSV column except the target
     return [c for c in df.columns if c != TARGET]
 
+FEATURES = {}
 
-MODELS, FEATURES = {}, {}
-for name, path in MODEL_FILES.items():
-    if path.exists():
-        try:
-            MODELS[name] = load_model(path)
-            FEATURES[name] = model_features(MODELS[name])
-            print(f"[ok] loaded {name}: {len(FEATURES[name])} features")
-        except Exception as e:  # noqa: BLE001
-            print(f"[skip] {name}: {e}")
+def get_features(name: str) -> list[str]:
+    key = name.lower().strip()
+    if key not in FEATURES:
+        FEATURES[key] = model_features(get_model(key))
+    return FEATURES[key]
 
-if not MODELS:
-    raise RuntimeError("No models could be loaded – check the models/ folder.")
-DEFAULT_MODEL = "xgboost" if "xgboost" in MODELS else next(iter(MODELS))
-
+DEFAULT_MODEL = "random_forest" if "random_forest" in MODEL_FILES else next(iter(MODEL_FILES))
 
 # ---------------------------------------------------------------- helpers
 def input_schema() -> list[dict]:
     """The fields the frontend form should show (raw CSV columns)."""
-    needed = set()
-    for feats in FEATURES.values():
-        for f in feats:
-            if f in df.columns:
-                needed.add(f)
-            else:  # one-hot like ocean_proximity_INLAND
-                for c in CAT_COLS:
-                    if f.startswith(c + "_"):
-                        needed.add(c)
+    needed = {c for c in df.columns if c != TARGET}
     fields = []
     for col in df.columns:
         if col not in needed:
