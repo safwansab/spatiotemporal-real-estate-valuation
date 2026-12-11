@@ -5,6 +5,8 @@ Put this file in:  mini_proj/backend/app.py
 Run from mini_proj: uvicorn backend.app:app --reload
 Then open:          http://127.0.0.1:8000
 """
+import matplotlib
+matplotlib.use("Agg")
 from pathlib import Path
 import io
 import math
