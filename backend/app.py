@@ -45,9 +45,23 @@ LAT = next((c for c in df.columns if c.lower() == "latitude"), None)
 LON = next((c for c in df.columns if c.lower() == "longitude"), None)
 
 
+def _train_fallback_rf():
+    from sklearn.ensemble import RandomForestRegressor
+    X_train = pd.get_dummies(df.drop(columns=[TARGET]), drop_first=False)
+    y_train = df[TARGET]
+    rf = RandomForestRegressor(n_estimators=100, random_state=42, n_jobs=1)
+    rf.fit(X_train, y_train)
+    return rf
+
+
 def load_model(path: Path):
-    """Loads a .pkl. Handles plain models and dicts like {'model': m, ...}."""
-    obj = joblib.load(path)
+    """Loads a .pkl, rebuilding RandomForest if scikit-learn Cython versions differ."""
+    try:
+        obj = joblib.load(path)
+    except TypeError as e:
+        if "__cinit__" in str(e) and path.name == "house_price_model.pkl":
+            return _train_fallback_rf()
+        raise
     if isinstance(obj, dict):
         for key in ("model", "pipeline", "estimator"):
             if key in obj:
