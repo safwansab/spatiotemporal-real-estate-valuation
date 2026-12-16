@@ -1,0 +1,198 @@
+/* ==========================================================================
+   Spatio-Temporal & Multimodal Real Estate Valuation Engine — Animations
+   ========================================================================== */
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes pricePop {
+  0% {
+    transform: scale(0.96);
+    filter: brightness(1.35);
+  }
+  60% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes barGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px rgba(45, 212, 191, 0.25);
+  }
+}
+
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ---- Header & Staggered Card Entrances ---- */
+header {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+header h1 {
+  background: linear-gradient(90deg, #ffffff, #2dd4bf, #38bdf8, #ffffff);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradientShift 8s ease infinite;
+}
+
+.left .card:nth-child(1) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
+.left .card:nth-child(2) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both; }
+
+.right .card:nth-child(1) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.10s both; }
+.right .card:nth-child(2) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both; }
+.right .card:nth-child(3) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.22s both; }
+.right .card:nth-child(4) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both; }
+.right .card:nth-child(5) { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.34s both; }
+
+.dashboard-wrap:not(.hidden) .card {
+  animation: fadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dashboard-wrap:not(.hidden) .kpi-grid .card:nth-child(1) { animation-delay: 0.04s; }
+.dashboard-wrap:not(.hidden) .kpi-grid .card:nth-child(2) { animation-delay: 0.10s; }
+.dashboard-wrap:not(.hidden) .kpi-grid .card:nth-child(3) { animation-delay: 0.16s; }
+
+/* ---- Card Hover Lift ---- */
+.card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.22s ease,
+              box-shadow 0.22s ease !important;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38),
+              0 0 0 1px rgba(45, 212, 191, 0.28) !important;
+}
+
+/* ---- Buttons & Inputs ---- */
+button, .nav-btn, .btn-sm {
+  transition: transform 0.16s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+button:hover:not(:disabled), .nav-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(45, 212, 191, 0.25);
+}
+
+button:active:not(:disabled), .nav-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+#go {
+  animation: pulseGlow 3s infinite;
+}
+
+input, select {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18);
+}
+
+/* ---- Price, Pills & SHAP Bars ---- */
+.price.updated {
+  animation: pricePop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pill {
+  transition: transform 0.18s ease, background-color 0.18s ease;
+  animation: fadeSlideUp 0.35s ease both;
+}
+
+.pill:hover {
+  transform: translateY(-2px);
+}
+
+.bar {
+  transform-origin: left center;
+  animation: barGrow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---- Gallery Thumbnails & Table Rows ---- */
+.thumb {
+  transition: transform 0.22s ease, border-color 0.22s ease;
+  animation: fadeSlideUp 0.35s ease both;
+}
+
+.thumb:hover {
+  transform: scale(1.04);
+  border-color: var(--accent);
+}
+
+.thumb img {
+  transition: transform 0.3s ease;
+}
+
+.thumb:hover img {
+  transform: scale(1.06);
+}
+
+tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+tbody tr:hover {
+  background: rgba(45, 212, 191, 0.06);
+}
+
+/* ---- Modal & Lightbox ---- */
+.modal-backdrop:not(.hidden) .modal-card {
+  animation: modalPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lightbox img {
+  animation: modalPop 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---- Accessibility: Respect Reduced Motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

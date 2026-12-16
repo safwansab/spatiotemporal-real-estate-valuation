@@ -17,11 +17,15 @@ import joblib
 import numpy as np
 import pandas as pd
 from PIL import Image
-from fastapi import FastAPI, File, HTTPException, UploadFile
+import json
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+from backend.auth import create_access_token, get_current_user, hash_password, verify_password
+from backend.database import SavedValuation, User, get_db, init_db
 
 # ---------------------------------------------------------------- paths
 ROOT = Path(__file__).resolve().parent.parent          # mini_proj/
@@ -168,7 +172,7 @@ def predict_value(model_name: str, inputs: dict) -> float:
 app = FastAPI(title="Spatio-Temporal and Multimodal Real Estate Valuation Engine")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
                    allow_headers=["*"])
-
+init_db()
 
 class PredictRequest(BaseModel):
     features: dict
@@ -361,5 +365,130 @@ def delete_image(name: str):
 
 app.mount("/uploads", StaticFiles(directory=UPLOADS), name="uploads")
 
+# ---------------------------------------------------------------- auth & dashboard
+class RegisterRequest(BaseModel):
+    full_name: str
+    email: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class SaveValuationRequest(BaseModel):
+    label: str
+    selected_model: str
+    predicted_price: float
+    all_models: dict = {}
+    top_driver: str | None = None
+    features: dict
+
+
+@app.post("/api/auth/register")
+def register(req: RegisterRequest, db: Session = Depends(get_db)):
+    email = req.email.lower().strip()
+    if len(req.password) < 6:
+        raise HTTPException(400, "Password must be at least 6 characters")
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(400, "Email already registered")
+    user = User(
+        full_name=req.full_name.strip(),
+        email=email,
+        password_hash=hash_password(req.password),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token = create_access_token(user.id, user.email)
+    return {"token": token, "user": {"id": user.id, "full_name": user.full_name, "email": user.email}}
+
+
+@app.post("/api/auth/login")
+def login(req: LoginRequest, db: Session = Depends(get_db)):
+    email = req.email.lower().strip()
+    user = db.query(User).filter(User.email == email).first()
+    if not user or not verify_password(req.password, user.password_hash):
+        raise HTTPException(401, "Invalid email or password")
+    token = create_access_token(user.id, user.email)
+    return {"token": token, "user": {"id": user.id, "full_name": user.full_name, "email": user.email}}
+
+
+@app.get("/api/auth/me")
+def me(user: User = Depends(get_current_user)):
+    return {"id": user.id, "full_name": user.full_name, "email": user.email}
+
+
+@app.post("/api/valuations")
+def save_valuation(
+    req: SaveValuationRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = SavedValuation(
+        user_id=user.id,
+        label=req.label.strip() or "California Property",
+        selected_model=req.selected_model,
+        predicted_price=req.predicted_price,
+        rf_price=req.all_models.get("random_forest"),
+        xgb_price=req.all_models.get("xgboost"),
+        catboost_price=req.all_models.get("catboost"),
+        top_driver=req.top_driver,
+        features_json=json.dumps(req.features),
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {"id": item.id, "label": item.label, "predicted_price": item.predicted_price}
+
+
+@app.get("/api/valuations")
+def list_valuations(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = (
+        db.query(SavedValuation)
+        .filter(SavedValuation.user_id == user.id)
+        .order_by(SavedValuation.created_at.desc())
+        .all()
+    )
+    items = [
+        {
+            "id": r.id,
+            "label": r.label,
+            "selected_model": r.selected_model,
+            "predicted_price": r.predicted_price,
+            "rf_price": r.rf_price,
+            "xgb_price": r.xgb_price,
+            "catboost_price": r.catboost_price,
+            "top_driver": r.top_driver,
+            "features": json.loads(r.features_json),
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+    avg_price = round(sum(i["predicted_price"] for i in items) / len(items), 2) if items else 0
+    max_price = max((i["predicted_price"] for i in items), default=0)
+    return {
+        "summary": {"count": len(items), "avg_price": avg_price, "max_price": max_price},
+        "valuations": items,
+    }
+
+
+@app.delete("/api/valuations/{val_id}")
+def delete_valuation(
+    val_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    row = (
+        db.query(SavedValuation)
+        .filter(SavedValuation.id == val_id, SavedValuation.user_id == user.id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(404, "Saved valuation not found")
+    db.delete(row)
+    db.commit()
+    return {"deleted": val_id}
 # ---------------------------------------------------------------- frontend
 app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

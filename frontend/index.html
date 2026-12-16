@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23134e4a'/%3E%3Cpath d='M32 12L12 28h6v20h10V36h8v12h10V28h6L32 12z' fill='%232dd4bf'/%3E%3Ccircle cx='46' cy='46' r='10' fill='%230f172a' stroke='%232dd4bf' stroke-width='3'/%3E%3Ccircle cx='46' cy='46' r='3.5' fill='%232dd4bf'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<style>
+  <style>
   :root {
     --bg: #f6f5f1; --card: #ffffff; --ink: #1d2433; --muted: #6b7280;
     --line: #e5e3dc; --accent: #0f766e; --accent-soft: #ccfbf1;
@@ -21,19 +21,61 @@
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink);
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: center; }  header h1 { margin:0; font-size: 26px; letter-spacing:-.01em; }
+
+  /* ---- top navigation bar ---- */
+  .topbar {
+    position: relative; z-index: 5;
+    max-width: 1180px; margin: 0 auto; padding: 14px 20px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .nav-tabs, .nav-auth { display: flex; align-items: center; gap: 8px; }
+  .nav-btn {
+    margin: 0; width: auto; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(27, 31, 41, 0.85);
+    color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: 0.15s;
+  }
+  .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .nav-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  .nav-btn.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  .user-badge {
+    padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(45, 212, 191, 0.35);
+  }
+
+  header { padding: 18px 20px 8px; max-width: 1180px; margin: auto; text-align: center; }
+  header h1 { margin:0; font-size: 26px; letter-spacing:-.01em; }
   header p { margin:4px 0 0; color: var(--muted); }
   main { max-width:1180px; margin:auto; padding:16px 20px 48px;
          display:grid; grid-template-columns: 360px 1fr; gap:20px; }
   @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .dashboard-wrap { max-width:1180px; margin:auto; padding:16px 20px 48px; display:grid; gap:20px; position:relative; z-index:1; }
+  .kpi-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; }
+  @media (max-width: 720px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-val { font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
   .card h2 { margin:0 0 14px; font-size:16px; }
   label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
   input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px;
                   background:var(--bg); color:var(--ink); font:inherit; }
   button { margin-top:18px; width:100%; padding:12px; border:0; border-radius:10px;
-           background:var(--accent); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
+           background:var(--accent); color:#0f172a; font-weight:600; font-size:15px; cursor:pointer; }
   button:disabled { opacity:.6; cursor:wait; }
+  .btn-sm {
+    margin: 0; width: auto; padding: 6px 11px; border-radius: 7px; font-size: 12px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  }
+  .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm.danger:hover { border-color: var(--down); color: var(--down); }
+
+  .save-bar {
+    display: flex; gap: 8px; margin-top: 14px; padding-top: 14px;
+    border-top: 1px solid var(--line); align-items: center;
+  }
+  .save-bar input { flex: 1; margin: 0; }
+  .save-bar button { margin: 0; width: auto; padding: 9px 16px; font-size: 13px; white-space: nowrap; }
+
   .right { display:grid; gap:20px; align-content:start; }
   .price { font-size:40px; font-weight:700; letter-spacing:-.02em; }
   .muted { color:var(--muted); font-size:13px; }
@@ -51,8 +93,27 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
   .table-wrap { overflow-x:auto; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
   .err { color:var(--down); }
+  .ok { color:var(--up); }
   img { max-width:100%; border-radius:8px; }
-  .hidden { display:none; }
+  .hidden { display:none !important; }
+
+  /* ---- auth modal ---- */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+    display: flex; align-items: center; justify-content: center; z-index: 30; padding: 16px;
+  }
+  .modal-card {
+    width: 100%; max-width: 400px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 16px; padding: 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+  }
+  .modal-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .modal-tab {
+    margin: 0; padding: 8px; border-radius: 8px; font-size: 13px;
+    background: var(--bg); color: var(--muted); border: 1px solid var(--line);
+  }
+  .modal-tab.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
   /* ---- property photos ---- */
   .left { display:grid; gap:20px; align-content:start; }
   .drop { border:2px dashed var(--line); border-radius:12px; padding:22px 14px; text-align:center;
@@ -68,11 +129,12 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
   .thumb .tag { position:absolute; left:0; right:0; bottom:0; padding:2px 6px; font-size:11px;
                 background:rgba(0,0,0,.55); color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex;
-              align-items:center; justify-content:center; z-index:10; cursor:zoom-out; padding:20px; }
+              align-items:center; justify-content:center; z-index:40; cursor:zoom-out; padding:20px; }
   .lightbox img { max-width:100%; max-height:100%; }
- #map { height: 320px; width: 100%; border-radius: 10px; margin-bottom: 14px; border: 1px solid var(--line); z-index: 1; }
-    #map img, .leaflet-container img { max-width: none !important; max-height: none !important; border-radius: 0 !important; }
-/* ---- decorative ambient background & architectural grid ---- */
+  #map { height: 320px; width: 100%; border-radius: 10px; margin-bottom: 14px; border: 1px solid var(--line); z-index: 1; }
+  #map img, .leaflet-container img { max-width: none !important; max-height: none !important; border-radius: 0 !important; }
+
+  /* ---- decorative ambient background & architectural grid ---- */
   body {
     position: relative;
     min-height: 100vh;
@@ -80,10 +142,8 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
       radial-gradient(circle at 12% 18%, rgba(45, 212, 191, 0.16), transparent 36%),
       radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.14), transparent 38%),
       radial-gradient(circle at 75% 85%, rgba(15, 118, 110, 0.18), transparent 42%),
-      linear-gradient(rgba(14, 18, 26, 0.84), rgba(14, 18, 26, 0.90)),
-      url("/bg.jpg") center / cover no-repeat fixed !important;
+      linear-gradient(rgba(14, 18, 26, 0.84), rgba(14, 18, 26, 0.90)) !important;
   }
-
   body::before {
     content: "";
     position: fixed;
@@ -96,36 +156,44 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
     background-size: 44px 44px;
     mask-image: radial-gradient(ellipse at center, black 45%, transparent 90%);
   }
-
-  header, main {
-    position: relative;
-    z-index: 1;
-  }
-
+  header, main { position: relative; z-index: 1; }
   .card {
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     transition: transform 0.18s ease, border-color 0.18s ease;
   }
-
-  .card:hover {
-    border-color: rgba(45, 212, 191, 0.45);
-  }
+  .card:hover { border-color: rgba(45, 212, 191, 0.45); }
 </style>
+<link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+
+<!-- ---------- top navigation bar ---------- -->
+<nav class="topbar">
+  <div class="nav-tabs">
+    <button type="button" class="nav-btn active" id="tab-estimator">Estimator</button>
+    <button type="button" class="nav-btn" id="tab-dashboard">My Dashboard</button>
+  </div>
+  <div class="nav-auth">
+    <span class="user-badge hidden" id="user-badge"></span>
+    <button type="button" class="nav-btn primary" id="open-auth-btn">Login / Sign Up</button>
+    <button type="button" class="nav-btn hidden" id="logout-btn">Logout</button>
+  </div>
+</nav>
+
 <header>
   <h1>Spatio-Temporal and Multimodal Real Estate Valuation Engine</h1>
   <p>XGBoost &amp; CatBoost models · SHAP explanations · nearby comparables · ROI projection</p>
 </header>
 
-<main>
-  <!-- ---------- left: input form + photos ---------- -->
+<!-- ---------- VIEW 1: ESTIMATOR ---------- -->
+<main id="view-estimator">
+  <!-- left: input form + photos -->
   <div class="left">
-  <section class="card">
-    <h2>House details</h2>
-    <label for="model">Model</label>
-    <select id="model"></select>
-    <form id="form"></form>
+    <section class="card">
+      <h2>House details</h2>
+      <label for="model">Model</label>
+      <select id="model"></select>
+      <form id="form"></form>
       <div style="margin: 12px 0; padding: 10px 12px; border-radius: 8px; background: rgba(45, 212, 191, 0.06); border: 1px solid rgba(45, 212, 191, 0.2); border-left: 3px solid #2dd4bf; font-size: 11.5px; line-height: 1.5; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif;">
         <div style="font-weight: 600; color: #2dd4bf; margin-bottom: 5px; display: flex; align-items: center; gap: 5px;">
           <span style="font-size: 12px;">ℹ️</span> California Coordinate Guide
@@ -138,30 +206,37 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
           <div><strong style="color: #94a3b8; font-family: system-ui;">5. San Diego:</strong> 32.7157, -117.1611</div>
         </div>
       </div>
-    <button id="go">Predict price</button>
-    <p id="status" class="muted"></p>
-  </section>
+      <button id="go">Predict price</button>
+      <p id="status" class="muted"></p>
+    </section>
 
-  <section class="card">
-    <h2>Property photos</h2>
-    <div class="drop" id="drop">
-      <strong>Click to choose</strong> or drag photos here<br>
-      JPG, PNG or WEBP · up to 10 MB each
-    </div>
-    <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
-    <p id="img-status" class="muted"></p>
-    <div class="gallery" id="gallery"></div>
-    <div id="img-analysis" class="muted" style="margin-top:10px"></div>
-  </section>
+    <section class="card">
+      <h2>Property photos</h2>
+      <div class="drop" id="drop">
+        <strong>Click to choose</strong> or drag photos here<br>
+        JPG, PNG or WEBP · up to 10 MB each
+      </div>
+      <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      <p id="img-status" class="muted"></p>
+      <div class="gallery" id="gallery"></div>
+      <div id="img-analysis" class="muted" style="margin-top:10px"></div>
+    </section>
   </div>
 
-  <!-- ---------- right: results ---------- -->
+  <!-- right: results -->
   <section class="right">
     <div class="card" id="result-card">
       <h2>Estimated value</h2>
       <div class="price" id="price">—</div>
       <div class="muted" id="price-note">Fill in the form and press Predict.</div>
       <div class="pills" id="all-models"></div>
+
+      <!-- Save to Portfolio bar -->
+      <div class="save-bar hidden" id="save-bar">
+        <input type="text" id="prop-label" placeholder="Property label (e.g., San Jose 3-Bed Benchmark)">
+        <button type="button" id="save-val-btn">Save to Portfolio</button>
+      </div>
+      <p id="save-status" class="muted" style="margin:6px 0 0;"></p>
     </div>
 
     <div class="card hidden" id="shap-card">
@@ -170,7 +245,7 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
       <div id="shap"></div>
     </div>
 
-   <div class="card hidden" id="comps-card">
+    <div class="card hidden" id="comps-card">
       <h2>Nearby comparable houses &amp; spatial map</h2>
       <div id="map"></div>
       <div class="table-wrap"><table id="comps"></table></div>
@@ -194,19 +269,208 @@ header { padding: 28px 20px 8px; max-width: 1180px; margin: auto; text-align: ce
   </section>
 </main>
 
+<!-- ---------- VIEW 2: MY DASHBOARD ---------- -->
+<section class="dashboard-wrap hidden" id="view-dashboard">
+  <div class="kpi-grid">
+    <div class="card">
+      <div class="muted">Saved Properties</div>
+      <div class="kpi-val" id="kpi-count">0</div>
+    </div>
+    <div class="card">
+      <div class="muted">Average Valuation</div>
+      <div class="kpi-val" id="kpi-avg">$0</div>
+    </div>
+    <div class="card">
+      <div class="muted">Highest Valuation</div>
+      <div class="kpi-val" id="kpi-max">$0</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;">Saved Valuation Portfolio</h2>
+      <button type="button" class="btn-sm" id="refresh-dash-btn">Refresh</button>
+    </div>
+    <p id="dash-status" class="muted"></p>
+    <div class="table-wrap">
+      <table id="dash-table">
+        <thead>
+          <tr>
+            <th>Property Label</th>
+            <th>Model</th>
+            <th>Estimated Price</th>
+            <th>RF / XGBoost / CatBoost</th>
+            <th>Top SHAP Driver</th>
+            <th>Saved On</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dash-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ---------- LOGIN / SIGN UP MODAL ---------- -->
+<div class="modal-backdrop hidden" id="auth-modal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;" id="auth-modal-title">Sign In</h2>
+      <button type="button" class="btn-sm" id="close-auth-btn">✕</button>
+    </div>
+    <div class="modal-tabs">
+      <button type="button" class="modal-tab active" id="mode-login">Login</button>
+      <button type="button" class="modal-tab" id="mode-register">Create Account</button>
+    </div>
+    <form id="auth-form">
+      <div id="name-field" class="hidden">
+        <label for="auth-name">Full Name</label>
+        <input id="auth-name" type="text" placeholder="Safwan Sab">
+      </div>
+      <label for="auth-email">Email</label>
+      <input id="auth-email" type="email" required placeholder="you@example.com">
+      <label for="auth-pass">Password</label>
+      <input id="auth-pass" type="password" required placeholder="At least 6 characters">
+      <button type="submit" id="auth-submit-btn">Login</button>
+      <p id="auth-error" class="muted" style="margin-top:10px;"></p>
+    </form>
+  </div>
+</div>
+
 <script>
-const API = "";   // same server. If frontend is hosted separately, put "http://127.0.0.1:8000"
+const API = "";
 const $ = id => document.getElementById(id);
 const money = v => "$" + Math.round(v).toLocaleString("en-US");
-let lastPrice = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-async function api(path, opts) {
-  const r = await fetch(API + path, opts);
+let lastPrice = null;
+let lastPredictionPayload = null;
+let lastTopDriver = null;
+let authToken = localStorage.getItem("re_token") || "";
+let currentUser = null;
+let authMode = "login";
+let savedItemsCache = [];
+
+async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
+  const r = await fetch(API + path, { ...opts, headers });
   const data = await r.json();
   if (!r.ok) throw new Error(data.detail || r.statusText);
   return data;
 }
 
+/* ---------------- authentication & navigation ---------------- */
+function updateAuthUI() {
+  if (currentUser) {
+    $("user-badge").textContent = currentUser.full_name;
+    $("user-badge").classList.remove("hidden");
+    $("logout-btn").classList.remove("hidden");
+    $("open-auth-btn").classList.add("hidden");
+  } else {
+    $("user-badge").classList.add("hidden");
+    $("logout-btn").classList.add("hidden");
+    $("open-auth-btn").classList.remove("hidden");
+  }
+}
+
+async function restoreSession() {
+  if (!authToken) { updateAuthUI(); return; }
+  try {
+    currentUser = await api("/api/auth/me");
+  } catch {
+    authToken = "";
+    localStorage.removeItem("re_token");
+    currentUser = null;
+  }
+  updateAuthUI();
+}
+
+function openAuthModal(mode = "login") {
+  authMode = mode;
+  $("auth-error").textContent = "";
+  $("auth-modal-title").textContent = mode === "login" ? "Sign In" : "Create Account";
+  $("auth-submit-btn").textContent = mode === "login" ? "Login" : "Create Account";
+  $("name-field").classList.toggle("hidden", mode === "login");
+  $("mode-login").classList.toggle("active", mode === "login");
+  $("mode-register").classList.toggle("active", mode === "register");
+  $("auth-modal").classList.remove("hidden");
+}
+
+function closeAuthModal() {
+  $("auth-modal").classList.add("hidden");
+}
+
+$("open-auth-btn").addEventListener("click", () => openAuthModal("login"));
+$("close-auth-btn").addEventListener("click", closeAuthModal);
+$("mode-login").addEventListener("click", () => openAuthModal("login"));
+$("mode-register").addEventListener("click", () => openAuthModal("register"));
+$("auth-modal").addEventListener("click", e => { if (e.target === $("auth-modal")) closeAuthModal(); });
+
+$("logout-btn").addEventListener("click", () => {
+  authToken = "";
+  currentUser = null;
+  localStorage.removeItem("re_token");
+  updateAuthUI();
+  switchView("estimator");
+});
+
+$("auth-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("auth-error").textContent = "";
+  const email = $("auth-email").value.trim();
+  const password = $("auth-pass").value;
+  const full_name = $("auth-name").value.trim();
+
+  if (authMode === "register" && !full_name) {
+    $("auth-error").innerHTML = `<span class="err">Please enter your full name.</span>`;
+    return;
+  }
+
+  const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+  const body = authMode === "login" ? { email, password } : { full_name, email, password };
+
+  try {
+    const res = await api(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    authToken = res.token;
+    currentUser = res.user;
+    localStorage.setItem("re_token", authToken);
+    updateAuthUI();
+    closeAuthModal();
+    if (!$("view-dashboard").classList.contains("hidden")) loadDashboard();
+  } catch (err) {
+    $("auth-error").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  }
+});
+
+function switchView(view) {
+  if (view === "dashboard") {
+    if (!currentUser) {
+      openAuthModal("login");
+      return;
+    }
+    $("view-estimator").classList.add("hidden");
+    $("view-dashboard").classList.remove("hidden");
+    $("tab-estimator").classList.remove("active");
+    $("tab-dashboard").classList.add("active");
+    loadDashboard();
+  } else {
+    $("view-dashboard").classList.add("hidden");
+    $("view-estimator").classList.remove("hidden");
+    $("tab-dashboard").classList.remove("active");
+    $("tab-estimator").classList.add("active");
+    if (map) setTimeout(() => map.invalidateSize(), 80);
+  }
+}
+
+$("tab-estimator").addEventListener("click", () => switchView("estimator"));
+$("tab-dashboard").addEventListener("click", () => switchView("dashboard"));
+
+/* ---------------- estimator & models ---------------- */
 function readForm() {
   const out = {};
   document.querySelectorAll("#form [name]").forEach(el => {
@@ -214,6 +478,7 @@ function readForm() {
   });
   return out;
 }
+
 const MODEL_LABELS = {
   random_forest: "Random Forest",
   xgboost: "XGBoost",
@@ -241,28 +506,42 @@ async function loadSchema() {
 
 async function predict() {
   const btn = $("go"); btn.disabled = true; $("status").textContent = "Predicting…";
-  const body = JSON.stringify({ features: readForm(), model: $("model").value });
+  $("save-status").textContent = "";
+  const features = readForm();
+  const selectedModel = $("model").value;
+  const body = JSON.stringify({ features, model: selectedModel });
   const post = { method: "POST", headers: { "Content-Type": "application/json" }, body };
   try {
     const p = await api("/api/predict", post);
-  lastPrice = p.price;
+    lastPrice = p.price;
     basePredictedPrice = p.price;
+    lastPredictionPayload = {
+      selected_model: p.model,
+      all_models: p.all_models || {},
+      features,
+    };
     const tier = p.price < 150000 ? "LOW" : p.price <= 350000 ? "MEDIUM" : "HIGH";
     $("price").textContent = money(p.price);
     $("price-note").innerHTML = `Predicted by ${p.model} · Price Category: <b>${tier}</b>`;
     applyVisionAdjustment();
     $("all-models").innerHTML = Object.entries(p.all_models)
-      .map(([m, v]) => `<span class="pill">${m}: ${money(v)}</span>`).join("");
+      .map(([m, v]) => `<span class="pill">${MODEL_LABELS[m] || m}: ${money(v)}</span>`).join("");
+    $("save-bar").classList.remove("hidden");
     $("status").textContent = "";
     await Promise.allSettled([explain(post), comps(), roi()]);
   } catch (e) {
-    $("status").innerHTML = `<span class="err">${e.message}</span>`;
+    $("status").innerHTML = `<span class="err">${esc(e.message)}</span>`;
   } finally { btn.disabled = false; }
 }
 
 async function explain(post) {
   try {
     const s = await api("/api/explain", post);
+    if (s.contributions && s.contributions.length) {
+      const top = s.contributions[0];
+      const sign = top.impact >= 0 ? "+" : "−";
+      lastTopDriver = `${top.feature} (${sign}${money(Math.abs(top.impact))})`;
+    }
     const max = Math.max(...s.contributions.map(c => Math.abs(c.impact)), 1);
     $("shap-base").textContent = `Starts from the average price ${money(s.base_value)}, then each feature pushes it up or down:`;
     $("shap").innerHTML = s.contributions.map(c => {
@@ -277,16 +556,115 @@ async function explain(post) {
   } catch { $("shap-card").classList.add("hidden"); }
 }
 
+/* ---------------- save to portfolio & dashboard ---------------- */
+$("save-val-btn").addEventListener("click", async () => {
+  if (!currentUser) {
+    openAuthModal("login");
+    return;
+  }
+  if (!lastPredictionPayload || lastPrice == null) return;
+
+  const finalPrice = basePredictedPrice ? Math.round(basePredictedPrice * visionMultiplier) : lastPrice;
+  const label = $("prop-label").value.trim() || `California Property (${new Date().toLocaleDateString()})`;
+  $("save-val-btn").disabled = true;
+  $("save-status").textContent = "Saving…";
+
+  try {
+    await api("/api/valuations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        label,
+        selected_model: lastPredictionPayload.selected_model,
+        predicted_price: finalPrice,
+        all_models: lastPredictionPayload.all_models,
+        top_driver: lastTopDriver,
+        features: lastPredictionPayload.features,
+      }),
+    });
+    $("prop-label").value = "";
+    $("save-status").innerHTML = `<span class="ok">Saved "${esc(label)}" to My Dashboard.</span>`;
+  } catch (err) {
+    $("save-status").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  } finally {
+    $("save-val-btn").disabled = false;
+  }
+});
+
+async function loadDashboard() {
+  $("dash-status").textContent = "Loading saved valuations…";
+  try {
+    const data = await api("/api/valuations");
+    savedItemsCache = data.valuations || [];
+    $("kpi-count").textContent = data.summary.count;
+    $("kpi-avg").textContent = money(data.summary.avg_price);
+    $("kpi-max").textContent = money(data.summary.max_price);
+
+    if (!savedItemsCache.length) {
+      $("dash-status").textContent = "No saved properties yet. Run a valuation in Estimator and click Save to Portfolio.";
+      $("dash-tbody").innerHTML = "";
+      return;
+    }
+
+    $("dash-status").textContent = "";
+    $("dash-tbody").innerHTML = savedItemsCache.map(item => {
+      const rf = item.rf_price ? money(item.rf_price) : "—";
+      const xgb = item.xgb_price ? money(item.xgb_price) : "—";
+      const cb = item.catboost_price ? money(item.catboost_price) : "—";
+      const dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString() : "—";
+      return `<tr>
+        <td><b>${esc(item.label)}</b></td>
+        <td>${esc(MODEL_LABELS[item.selected_model] || item.selected_model)}</td>
+        <td><b>${money(item.predicted_price)}</b></td>
+        <td>${rf} / ${xgb} / ${cb}</td>
+        <td>${esc(item.top_driver || "—")}</td>
+        <td>${dateStr}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn-sm" onclick="loadSavedIntoEstimator(${item.id})">Load</button>
+          <button type="button" class="btn-sm danger" onclick="deleteSavedValuation(${item.id})">Delete</button>
+        </td>
+      </tr>`;
+    }).join("");
+  } catch (err) {
+    $("dash-status").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  }
+}
+
+window.loadSavedIntoEstimator = function(id) {
+  const item = savedItemsCache.find(x => x.id === id);
+  if (!item || !item.features) return;
+  if (item.selected_model && $("model").querySelector(`option[value="${item.selected_model}"]`)) {
+    $("model").value = item.selected_model;
+  }
+  Object.entries(item.features).forEach(([k, v]) => {
+    const el = document.querySelector(`#form [name="${k}"]`);
+    if (el) el.value = v;
+  });
+  $("prop-label").value = item.label;
+  switchView("estimator");
+  predict();
+};
+
+window.deleteSavedValuation = async function(id) {
+  try {
+    await api(`/api/valuations/${id}`, { method: "DELETE" });
+    loadDashboard();
+  } catch (err) {
+    $("dash-status").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+  }
+};
+
+$("refresh-dash-btn").addEventListener("click", loadDashboard);
+
+/* ---------------- map, comps, roi & benchmark ---------------- */
 let map = null, mapLayer = null;
 function updateMap(lat, lon, compsList) {
   if (!map) {
     map = L.map("map").setView([lat, lon], 17);
-    // 1. High-resolution satellite aerial photos (shows actual houses & roofs)
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
       attribution: "Tiles &copy; Esri",
       maxZoom: 19
     }).addTo(map);
-    // 2. Street & neighborhood labels overlay
     L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19
     }).addTo(map);
@@ -331,7 +709,6 @@ async function comps() {
       c.comps.map(r => `<tr>${cols.map(k =>
         `<td>${k === "price" ? money(r[k]) : r[k]}</td>`).join("")}</tr>`).join("");
 
-    // Unhide card FIRST so #map has real width and height
     $("comps-card").classList.remove("hidden");
     requestAnimationFrame(() => updateMap(lat, lon, c.comps));
   } catch {}
@@ -361,8 +738,6 @@ async function loadBenchmark() {
 }
 
 /* ---------------- property photos ---------------- */
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
 function renderGallery(images) {
   $("gallery").innerHTML = images.map(im => `
     <div class="thumb" data-name="${esc(im.name)}">
@@ -375,6 +750,7 @@ function renderGallery(images) {
 async function loadImages() {
   try { renderGallery((await api("/api/images")).images); } catch {}
 }
+
 let basePredictedPrice = null;
 let visionMultiplier = 1.0;
 
@@ -418,7 +794,6 @@ async function uploadImages(fileList) {
       return `<div>Property Photo #${idx + 1} analyzed.</div>`;
     }).join("<br>");
 
-
     if (countMult > 0) {
       visionMultiplier = +(totalMult / countMult).toFixed(3);
       applyVisionAdjustment();
@@ -441,10 +816,10 @@ drop.addEventListener("drop", e => uploadImages(e.dataTransfer.files));
 $("gallery").addEventListener("click", async e => {
   const thumb = e.target.closest(".thumb");
   if (!thumb) return;
-  if (e.target.classList.contains("x")) {            // delete
+  if (e.target.classList.contains("x")) {
     await api("/api/images/" + encodeURIComponent(thumb.dataset.name), { method: "DELETE" }).catch(() => {});
     loadImages();
-  } else if (e.target.tagName === "IMG") {           // enlarge
+  } else if (e.target.tagName === "IMG") {
     const box = document.createElement("div");
     box.className = "lightbox";
     box.innerHTML = `<img src="${e.target.src}" alt="Property photo">`;
@@ -452,8 +827,10 @@ $("gallery").addEventListener("click", async e => {
     document.body.appendChild(box);
   }
 });
-loadImages();
 
+/* ---------------- startup ---------------- */
+restoreSession();
+loadImages();
 $("go").addEventListener("click", predict);
 ["roi-years", "roi-growth", "roi-rent"].forEach(id => $(id).addEventListener("change", roi));
 loadSchema().catch(e => $("status").innerHTML =
