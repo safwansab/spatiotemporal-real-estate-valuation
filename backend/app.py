@@ -343,8 +343,11 @@ async def upload_images(files: list[UploadFile] = File(...)):
             raise HTTPException(400, f"{f.filename}: not a valid image")
         path = UPLOADS / f"{uuid.uuid4().hex}{ext}"
         path.write_bytes(data)
-        saved.append({**image_record(path), "original_name": f.filename,
-                      "analysis": analyze_image(path)})
+        stry:
+            analysis = analyze_image(path)
+        except Exception as e:
+            raise HTTPException(500, f"Image analysis failed for {f.filename}: {str(e)}")
+        saved.append({**image_record(path), "original_name": f.filename, "analysis": analysis})
     return {"images": saved}
 
 
